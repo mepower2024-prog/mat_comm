@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: matModelCommOne
+    plan: free
+    docker:
+      dockerfilePath: ./Dockerfile
