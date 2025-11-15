@@ -16,6 +16,18 @@ db_lock = threading.Lock()
 # --- Pydantic models for each meter type (what the meter posts) ---
 class BaseReading(BaseModel):
     meter_id: str
+    V_R: float
+    V_Y: float
+    V_B: float
+    I_R: float
+    I_Y: float
+    I_B: float
+    P: float
+    Q: float
+    V: float
+    I: float
+    P: float
+    SOC: float
     timestamp: str
 
     @validator("timestamp")
@@ -334,6 +346,47 @@ def get_battery_readings(limit: int = 100):
     finally:
         conn.close()
     return {"meter": "battery", "readings": readings}
+@app.post("/api/battery/data", status_code=201)
+def post_battery_data(reading: BatteryReading):
+    """
+    Save battery readings into battery_readings table.
+    """
+    ts = iso_to_utc_str(reading.timestamp)
+
+    with db_lock:
+        conn = get_conn()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                INSERT INTO battery_readings (meter_id, timestamp, V, I, P, SOC)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                reading.meter_id,
+                ts,
+                reading.V,
+                reading.I,
+                reading.P,
+                reading.SOC,
+            ))
+
+            cur.execute("""
+                UPDATE meter_status SET last_update = ? WHERE meter_id = ?
+            """, (ts, reading.meter_id))
+
+            conn.commit()
+
+        except Exception as e:
+            conn.rollback()
+            raise HTTPException(status_code=500, detail=str(e))
+
+        finally:
+            conn.close()
+
+    return {
+        "status": "ok",
+        "meter_id": reading.meter_id,
+        "timestamp": ts
+    }
 
 @app.get("/api/pv/readings")
 def get_pv_readings(limit: int = 100):
