@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 import sqlite3
 import threading
 import uvicorn
+from fastapi import Request
+import json
 
 DATABASE_URL = "mat_comm_db.db"
 
@@ -453,7 +455,17 @@ def get_meter_status(meter_id: str):
         return {"meter_id": row[0], "meter_type": row[1], "is_on": bool(row[2]), "last_update": row[3]}
     finally:
         conn.close()
-
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    if request.url.path.startswith("/api/battery"):
+        body = await request.body()
+        try:
+            print("\n--- RAW BATTERY POST BODY ---")
+            print(body.decode())
+        except:
+            pass
+    response = await call_next(request)
+    return response
 # --- If you want to run locally ---
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
